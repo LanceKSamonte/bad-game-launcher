@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Worst Game Launcher</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at top, #1a0b2e, #0a0612 70%);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: #f5f0ff;
+  }
+  .card {
+    width: min(480px, 90vw);
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 32px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  h1 {
+    font-size: 1.4rem;
+    margin-bottom: 6px;
+  }
+  p.sub {
+    color: #b8a9d9;
+    font-size: 0.9rem;
+    margin-top: 0;
+    margin-bottom: 24px;
+  }
+  button#mic {
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #ff4d6d, #c9184a);
+    color: white;
+    font-size: 2rem;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(255,77,109,0.4);
+    transition: transform 0.15s ease;
+  }
+  button#mic:active { transform: scale(0.94); }
+  button#mic.listening {
+    animation: pulse 1.2s infinite;
+    background: linear-gradient(135deg, #ff9500, #ff4d6d);
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255,77,109,0.6); }
+    70% { box-shadow: 0 0 0 22px rgba(255,77,109,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,77,109,0); }
+  }
+  #status {
+    margin-top: 18px;
+    font-size: 0.95rem;
+    min-height: 24px;
+    color: #d8c8ff;
+  }
+  #heard {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: #7d6ba0;
+    font-style: italic;
+    min-height: 18px;
+  }
+  .manual {
+    margin-top: 26px;
+    display: flex;
+    gap: 8px;
+  }
+  .manual input {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(0,0,0,0.3);
+    color: white;
+    font-size: 0.85rem;
+  }
+  .manual button {
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: none;
+    background: #6c4ab6;
+    color: white;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .manual button:hover { background: #7d5bc9; }
+  a.fallback-link {
+    display: none;
+    margin-top: 14px;
+    color: #ff9500;
+    font-size: 0.85rem;
+  }
+  footer {
+    margin-top: 22px;
+    font-size: 0.72rem;
+    color: #5a4b78;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>🎤 Say the magic words</h1>
+    <p class="sub">Try: "open the worst game of all time"</p>
+
+    <button id="mic">🎙️</button>
+
+    <div id="status">Tap the mic and speak</div>
+    <div id="heard"></div>
+    <a id="fallback" class="fallback-link" href="steam://run/1364780">
+      Steam didn't open automatically — click here
+    </a>
+
+    <div class="manual">
+      <input id="textInput" type="text" placeholder="...or just type it and hit enter" />
+      <button id="textBtn">Go</button>
+    </div>
+
+    <footer>Requires Steam installed &amp; mic permission. Chrome/Edge recommended.</footer>
+  </div>
+
+<script>
+// The trigger phrases that count as "the worst game of all time"
+const TRIGGERS = [
+  "worst game of all time",
+  "worst game ever",
+  "worst game of all time open",
+  "open the worst game of all time",
+  "open worst game of all time"
+];
+
+// Street Fighter 6's Steam App ID is 1364780
+const STEAM_URI = "steam://run/1364780";
+
+const micBtn = document.getElementById('mic');
+const statusEl = document.getElementById('status');
+const heardEl = document.getElementById('heard');
+const fallback = document.getElementById('fallback');
+const textInput = document.getElementById('textInput');
+const textBtn = document.getElementById('textBtn');
+
+function normalize(str) {
+  return str.toLowerCase().replace(/[^\w\s]/g, '').trim();
+}
+
+function matchesTrigger(str) {
+  const n = normalize(str);
+  return TRIGGERS.some(t => n.includes(t)) || (n.includes('worst') && n.includes('game'));
+}
+
+function speak(text, onEnd) {
+  if (!('speechSynthesis' in window)) {
+    if (onEnd) onEnd();
+    return;
+  }
+  window.speechSynthesis.cancel(); // stop any prior speech
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate = 1;
+  utter.pitch = 1;
+  if (onEnd) utter.onend = onEnd;
+  window.speechSynthesis.speak(utter);
+}
+
+function launchGame(heardText) {
+  statusEl.textContent = "🥊 Opening Street Fighter 6...";
+  fallback.style.display = 'inline-block';
+  speak("Opening Street Fighter 6", () => {
+    window.location.href = STEAM_URI;
+  });
+  // Fallback in case speech synthesis hangs or is unavailable
+  setTimeout(() => {
+    window.location.href = STEAM_URI;
+  }, 2500);
+}
+
+function handlePhrase(text) {
+  heardEl.textContent = text ? `Heard: "${text}"` : "";
+  if (matchesTrigger(text)) {
+    launchGame(text);
+  } else {
+    statusEl.textContent = "Not recognized — try the exact phrase";
+  }
+}
+
+// Speech recognition setup
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition;
+let listening = false;
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    listening = true;
+    micBtn.classList.add('listening');
+    statusEl.textContent = "Listening...";
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    micBtn.classList.remove('listening');
+  };
+
+  recognition.onerror = (e) => {
+    statusEl.textContent = "Mic error: " + e.error;
+    listening = false;
+    micBtn.classList.remove('listening');
+  };
+
+  recognition.onresult = (e) => {
+    const text = e.results[0][0].transcript;
+    handlePhrase(text);
+  };
+
+  micBtn.addEventListener('click', () => {
+    if (listening) {
+      recognition.stop();
+    } else {
+      fallback.style.display = 'none';
+      recognition.start();
+    }
+  });
+} else {
+  statusEl.textContent = "Speech recognition not supported — use text input below";
+  micBtn.disabled = true;
+  micBtn.style.opacity = 0.4;
+}
+
+// Manual text fallback
+function submitText() {
+  const val = textInput.value;
+  if (!val) return;
+  fallback.style.display = 'none';
+  handlePhrase(val);
+}
+textBtn.addEventListener('click', submitText);
+textInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') submitText();
+});
+</script>
+</body>
+</html>
